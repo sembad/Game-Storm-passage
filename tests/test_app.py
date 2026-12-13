@@ -35,6 +35,23 @@ class GameTests(unittest.TestCase):
             re.findall(scripts, source, re.DOTALL),
         )
 
+    def test_water_effect_control_is_accessible_and_enabled_by_default(self):
+        root = ET.parse(TEMPLATE_PATH).getroot()
+        namespace = {"html": "http://www.w3.org/1999/xhtml"}
+        control = root.find(".//html:input[@id='water-effects']", namespace)
+        self.assertIsNotNone(control)
+        self.assertEqual(control.get("type"), "checkbox")
+        self.assertEqual(control.get("role"), "switch")
+        self.assertIn("checked", control.attrib)
+        for attribute in ("aria-labelledby", "aria-describedby"):
+            target = root.find(f".//*[@id='{control.get(attribute)}']")
+            self.assertIsNotNone(target)
+            self.assertTrue("".join(target.itertext()).strip())
+
+    def test_game_keeps_a_single_renderer_canvas(self):
+        root = ET.parse(TEMPLATE_PATH).getroot()
+        self.assertEqual(len(root.findall(".//{http://www.w3.org/1999/xhtml}canvas")), 1)
+
     def test_health_check(self):
         response = self.client.get("/healthz")
         self.assertEqual(response.status_code, 200)
