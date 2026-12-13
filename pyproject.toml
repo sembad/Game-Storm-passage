@@ -1,0 +1,9 @@
+[project]
+name = "storm-passage"
+version = "0.1.0"
+description = "Storm Passage game served by FastAPI, ready for FastAPI Cloud."
+requires-python = ">=3.12"
+dependencies = ["fastapi[standard]"]
+
+[tool.fastapi]
+entrypoint = "main:app"
