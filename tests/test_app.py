@@ -1,4 +1,5 @@
 import re
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -47,6 +48,54 @@ class GameTests(unittest.TestCase):
             target = root.find(f".//*[@id='{control.get(attribute)}']")
             self.assertIsNotNone(target)
             self.assertTrue("".join(target.itertext()).strip())
+
+    def test_spray_intensity_has_a_label_and_safe_range(self):
+        root = ET.parse(TEMPLATE_PATH).getroot()
+        control = root.find(".//*[@id='spray-intensity']")
+        self.assertIsNotNone(control)
+        self.assertEqual(control.get("type"), "range")
+        self.assertEqual(control.get("min"), "0")
+        self.assertEqual(control.get("max"), "150")
+        self.assertEqual(control.get("value"), "100")
+        namespace = {"html": "http://www.w3.org/1999/xhtml"}
+        self.assertIsNotNone(root.find(".//html:label[@for='spray-intensity']", namespace))
+
+    def test_rescue_controls_are_keyboard_accessible(self):
+        root = ET.parse(TEMPLATE_PATH).getroot()
+        for control_id, shortcut in (("assist-button", "Q"), ("sos-button", "B")):
+            with self.subTest(control_id=control_id):
+                control = root.find(f".//*[@id='{control_id}']")
+                self.assertEqual(control.get("type"), "button")
+                self.assertEqual(control.get("aria-keyshortcuts"), shortcut)
+                self.assertTrue("".join(control.itertext()).strip())
+
+    def test_game_javascript_is_valid(self):
+        source = TEMPLATE_PATH.read_text(encoding="utf-8")
+        scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", source, re.DOTALL)
+        self.assertGreater(len(scripts), 0)
+        for index, (attributes, script) in enumerate(scripts):
+            if "application/octet-stream" in attributes:
+                continue
+            with self.subTest(script=index):
+                result = subprocess.run(
+                    ["node", "--check", "--input-type=module"],
+                    input=script,
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_maritime_simulation(self):
+        result = subprocess.run(
+            ["node", "--test", str(TEMPLATE_PATH.parent / "tests" / "test_maritime.mjs")],
+            text=True,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_game_keeps_a_single_renderer_canvas(self):
         root = ET.parse(TEMPLATE_PATH).getroot()
